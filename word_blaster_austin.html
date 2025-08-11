@@ -1,0 +1,217 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>Word Blaster — Austin</title>
+<style>
+  :root{--bg:#020817;--accent:#ff4d4d;--good:#6ef2b0;--bad:#ff7b7b;--text:#e8f6ff}
+  html,body{height:100%;margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Roboto,Arial;color:var(--text);background:radial-gradient(circle at 10% 10%, #02102a 0%, #010514 60%);-webkit-font-smoothing:antialiased}
+  .wrap{max-width:1100px;margin:8px auto;padding:8px}
+  header{display:flex;justify-content:space-between;align-items:center}
+  h1{margin:0;color:var(--accent);font-size:20px}
+  .game{position:relative;height:720px;border-radius:12px;overflow:hidden;background:linear-gradient(180deg,#021428,#000814);box-shadow:0 20px 50px rgba(0,0,0,0.7)}
+  canvas#star{position:absolute;inset:0;z-index:0}
+  #sky{position:absolute;inset:0;z-index:1;overflow:hidden;touch-action:none}
+  #rocket{position:absolute;width:110px;height:110px;left:50%;transform:translateX(-50%);bottom:12%;z-index:40;pointer-events:none;transition:transform 0.05s linear}
+  .hud{position:absolute;left:12px;top:12px;z-index:60;background:rgba(255,255,255,0.03);padding:8px;border-radius:10px;font-weight:700}
+  .hud.right{left:auto;right:12px}
+  .wordBankUI{position:absolute;left:50%;transform:translateX(-50%);bottom:10px;z-index:70;background:linear-gradient(90deg,#022f44,#04384f);padding:10px;border-radius:12px;display:flex;gap:12px;align-items:center}
+  .targetWord{font-size:22px;font-weight:900;color:var(--accent);letter-spacing:2px}
+  .slots{display:flex;gap:8px}
+  .slot{width:44px;height:52px;border-radius:8px;background:rgba(255,255,255,0.03);display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:900}
+  .enemy{position:absolute;display:flex;align-items:center;justify-content:center;width:68px;height:68px;border-radius:12px;font-weight:900;z-index:20;user-select:none;box-shadow:0 12px 24px rgba(0,0,0,0.5)}
+  .enemy.good{background:linear-gradient(180deg,#9fffd0,#6ef2b0);color:#063426}
+  .enemy.bad{background:linear-gradient(180deg,#ffd0d0,#ff7b7b);color:#330606}
+  .power{position:absolute;width:56px;height:56px;border-radius:12px;display:flex;align-items:center;justify-content:center;z-index:22;background:#fff;color:#04121a;font-weight:900;box-shadow:0 12px 24px rgba(0,0,0,0.4)}
+  .centerPopup{position:absolute;left:50%;top:28%;transform:translate(-50%,-50%);z-index:80;background:linear-gradient(90deg,#062a3a,#063a47);padding:14px;border-radius:12px;text-align:center;display:none}
+  .controls{display:flex;gap:8px}
+  .controlsRow{display:flex;gap:8px;justify-content:center;margin-top:8px}
+  .btn{padding:10px 12px;border-radius:10px;border:none;background:var(--accent);color:#04121a;font-weight:800;cursor:pointer}
+  .btn.ghost{background:transparent;border:1px solid rgba(255,255,255,0.06);color:var(--text)}
+  .bottomControls{display:flex;gap:8px;justify-content:center;margin-top:8px}
+  @media (max-width:720px){ .game{height:880px} #rocket{width:90px;height:90px} .enemy{width:56px;height:56px} .slot{width:36px;height:46px;font-size:20px} }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Word Blaster — Austin</h1>
+      <div style="color:#cfe8ff;font-weight:700">Use arrow keys and Space to play. Touch works too.</div>
+    </div>
+    <div class="controls">
+      <button id="startBtn" class="btn">Start</button>
+      <button id="pauseBtn" class="btn ghost">Pause</button>
+      <button id="resetBtn" class="btn ghost">Reset</button>
+    </div>
+  </header>
+
+  <div class="game" id="game">
+    <canvas id="star" width="1100" height="720"></canvas>
+    <div id="sky"></div>
+
+    <img id="rocket" alt="rocket" src="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><g><path fill='%23ff4d4d' d='M20 2c-6 4-12 12-12 18 0 0 6 7 7 11 1 4 5 7 7 8s7 1 9 0c2-1 8-5 10-8 2-3 7-11 7-11 0-6-6-14-12-18C36 0 28 0 20 2z'/><path fill='%230b6b98' d='M12 54c6-3 14-6 20-6s14 3 20 6c-6 8-14 10-20 10s-14-2-20-10z'/></g></svg>" />
+
+    <div class="hud" id="hudLeft">Score: <span id="score">0</span><br/>Lives: <span id="lives">3</span></div>
+    <div class="hud right" id="hudRight">Level: <span id="level">1</span></div>
+
+    <div class="wordBankUI" id="wordBankUI">
+      <div style="font-size:14px;color:#cfe8ff">Target</div>
+      <div class="targetWord" id="targetWord">--</div>
+      <div class="slots" id="slots"></div>
+    </div>
+
+    <div class="centerPopup" id="centerPopup"><div id="popupTitle" style="font-weight:900;color:var(--accent)"></div><div id="popupSub" style="color:#cfe8ff;margin-top:6px"></div></div>
+  </div>
+
+  <div class="bottomControls">
+    <button id="leftBtn" class="btn ghost">◀</button>
+    <button id="rightBtn" class="btn ghost">▶</button>
+    <button id="fireBtn" class="btn">FIRE</button>
+    <button id="shieldBtn" class="btn ghost">Shield</button>
+  </div>
+</div>
+
+<script>
+/* ---- Config and word lists ---- */
+const SIGHT_WORDS = ["a","and","away","big","blue","can","come","down","find","four","funny","go","help","here","I","in","is","it","jump","little","look","make","me","my","not","one","play","red","run","said","see","the","three","two","up","we","where","yellow","you"];
+const STORAGE_KEY = 'wordblaster_austin_v1';
+const MAX_LIVES = 3;
+const SPAWN_INTERVAL = 1000;
+const FALL_BASE = 40;
+
+/* ---- State ---- */
+let score = 0, lives = MAX_LIVES, level = 1, running = false;
+let wordsFound = 0, currentWord = '', collected = '';
+let objects = [], bullets = [];
+let lastTime = 0, spawnTimer = 0;
+let rocketX = 0.5, shieldActive = false;
+
+/* ---- UI refs ---- */
+const game = document.getElementById('game');
+const sky = document.getElementById('sky');
+const rocket = document.getElementById('rocket');
+const startBtn = document.getElementById('startBtn');
+const pauseBtn = document.getElementById('pauseBtn');
+const resetBtn = document.getElementById('resetBtn');
+const scoreEl = document.getElementById('score');
+const livesEl = document.getElementById('lives');
+const levelEl = document.getElementById('level');
+const targetEl = document.getElementById('targetWord');
+const slotsEl = document.getElementById('slots');
+const centerPopup = document.getElementById('centerPopup');
+const popupTitle = document.getElementById('popupTitle');
+const popupSub = document.getElementById('popupSub');
+const leftBtn = document.getElementById('leftBtn');
+const rightBtn = document.getElementById('rightBtn');
+const fireBtn = document.getElementById('fireBtn');
+const shieldBtn = document.getElementById('shieldBtn');
+
+/* ---- Audio ---- */
+let audioCtx = null;
+function ensureAudio(){ if(!audioCtx) audioCtx = new (window.AudioContext||window.webkitAudioContext)(); }
+function playBeep(freq=800,d=0.08){ try{ ensureAudio(); const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sine'; o.frequency.value=f; o.connect(g); g.connect(audioCtx.destination); g.gain.value=0.0001; o.start(); g.gain.exponentialRampToValueAtTime(0.12,audioCtx.currentTime+0.01); g.gain.exponentialRampToValueAtTime(0.00001,audioCtx.currentTime+d); o.stop(audioCtx.currentTime+d+0.02);}catch(e){} }
+function playDing(){ playBeep(1200,0.10); }
+function playBuzz(){ playBeep(240,0.22); }
+
+/* ---- persistence ---- */
+function loadProgress(){ try{ const raw = localStorage.getItem(STORAGE_KEY); if(raw){ const d=JSON.parse(raw); score=d.score||0; lives=d.lives||MAX_LIVES; level=d.level||1; wordsFound=d.wordsFound||0; } }catch(e){} updateHud(); }
+function saveProgress(){ localStorage.setItem(STORAGE_KEY, JSON.stringify({score,lives,level,wordsFound})); }
+
+/* ---- helpers ---- */
+function pickWord(){ // simple round-robin from list
+  const idx = (wordsFound) % SIGHT_WORDS.length; return SIGHT_WORDS[idx];
+}
+function setNewWord(){ collected=''; currentWord = pickWord(); targetEl.textContent = currentWord.toUpperCase(); renderSlots(); speak("Find the letters for " + currentWord); }
+function renderSlots(){ slotsEl.innerHTML=''; for(let i=0;i<currentWord.length;i++){ const d = document.createElement('div'); d.className='slot'; d.textContent = i < collected.length ? currentWord[i].toUpperCase() : ''; slotsEl.appendChild(d); } }
+function updateHud(){ scoreEl.textContent = score; livesEl.textContent = lives; levelEl.textContent = level; }
+
+/* ---- spawn objects ---- */
+function spawn(){ if(!currentWord) return; const next = currentWord[collected.length]; const x = Math.random()*(sky.clientWidth-80); const y = -90; // powerup chance
+  if(Math.random() < 0.06){ const kinds=['shield','slow','magnet','burst','hint']; const k=kinds[Math.floor(Math.random()*kinds.length)]; const el=document.createElement('div'); el.className='power'; el.textContent=k[0].toUpperCase(); el.style.left=x+'px'; el.style.top=y+'px'; sky.appendChild(el); objects.push({type:'power',kind:k,el,x,y,vy:30+Math.random()*10}); return; }
+  // decide letter: good with high chance
+  const good = Math.random() < 0.7; const ch = good? next : String.fromCharCode(97+Math.floor(Math.random()*26)); const el=document.createElement('div'); el.className='enemy ' + (good?'good':'bad'); el.textContent = ch.toUpperCase(); el.style.left = x + 'px'; el.style.top = y + 'px'; sky.appendChild(el); objects.push({type:'letter',ch,good,el,x,y,vy: FALL_BASE + Math.random()*12 + (level-1)*6}); }
+
+/* ---- bullets ---- */
+function fire(){ ensureAudio(); playBeep(1400,0.06); const rect = rocket.getBoundingClientRect(); const skyRect = sky.getBoundingClientRect(); const bx = rect.left - skyRect.left + rect.width/2 - 4; const by = rect.top - skyRect.top; const el = document.createElement('div'); el.style.position='absolute'; el.style.width='8px'; el.style.height='18px'; el.style.left=bx+'px'; el.style.top=by+'px'; el.style.background='#fff'; el.style.borderRadius='4px'; el.style.zIndex=45; sky.appendChild(el); bullets.push({x:bx,y:by,vy:-520,el}); }
+
+/* ---- collisions and physics ---- */
+function updatePhysics(dt){
+  // update objects
+  const toRem=[];
+  for(const o of objects){ o.y += o.vy*(dt/1000); if(o.el) o.el.style.top = o.y + 'px'; // rocket collision
+    const r=rocket.getBoundingClientRect(); const or = o.el.getBoundingClientRect();
+    if(!(or.right < r.left || or.left > r.right || or.bottom < r.top || or.top > r.bottom)){
+      if(o.type==='power'){ activatePower(o.kind); o.el.remove(); toRem.push(o); continue; }
+      if(o.good && o.ch===currentWord[collected.length]){ handleCorrect(o.ch); } else { handleWrong(o.ch); }
+      o.el.remove(); toRem.push(o); continue;
+    }
+    if(o.y > sky.clientHeight + 120){ if(o.type==='letter' && o.good && o.ch===currentWord[collected.length]){ handleMiss(); } o.el.remove(); toRem.push(o); }
+  }
+  objects = objects.filter(o=> !toRem.includes(o));
+  // bullets
+  const toRemB = [];
+  for(const b of bullets){ b.y += b.vy*(dt/1000); if(b.el) b.el.style.top = b.y + 'px'; if(b.y < -60){ b.el.remove(); toRemB.push(b); continue; } for(const o of objects){ const ob = o.el.getBoundingClientRect(); const bb = b.el.getBoundingClientRect(); if(!(bb.right < ob.left || bb.left > ob.right || bb.bottom < ob.top || bb.top > ob.bottom)){ // hit
+        if(o.type==='power'){ activatePower(o.kind); o.el.remove(); o._k=true; toRemB.push(b); break; }
+        if(o.type==='letter'){ if(o.good && o.ch===currentWord[collected.length]){ score = Math.max(0, score-2); playBuzz(); showPopup('Careful','That was needed'); } else { score += 4; playDing(); o.el.remove(); o._k=true; } toRemB.push(b); break; }
+      } }
+  }
+  bullets = bullets.filter(b=> !toRemB.includes(b));
+  objects = objects.filter(o=> !o._k);
+}
+
+/* ---- handlers ---- */
+function handleCorrect(ch){ collected += ch; score += 6; playDing(); renderSlots(); saveProgress(); if(collected.length >= currentWord.length){ score += 20; wordsFound++; showPopup('Great job Austin!','You spelled ' + currentWord.toUpperCase()); setTimeout(()=>{ if(wordsFound >= 30){ level++; wordsFound=0; showPopup('Level up!','Now level ' + level); if(level>3){ showPopup('Amazing!','You finished all levels!'); level=1; wordsFound=0; } } setNewWord(); updateHud(); },800); } updateHud(); }
+function handleWrong(ch){ if(shieldActive){ shieldActive=false; shieldBtn.classList.remove('active'); showPopup('Shield saved you','Nice!'); playDing(); return; } lives--; playBuzz(); collected=''; renderSlots(); updateHud(); showPopup('Oops!','Wrong letter'); if(lives<=0){ showPopup('Game over','Try again!'); setTimeout(()=> resetGame(),800); } }
+function handleMiss(){ if(shieldActive){ shieldActive=false; shieldBtn.classList.remove('active'); showPopup('Shield saved you','Nice!'); playDing(); return; } lives--; playBuzz(); collected=''; renderSlots(); updateHud(); if(lives<=0){ showPopup('Game over','Try again!'); setTimeout(()=> resetGame(),800); } }
+
+/* ---- power-ups ---- */
+function activatePower(kind){ if(kind==='shield'){ shieldActive=true; shieldBtn.classList.add('active'); showPopup('Shield','Saved one mistake'); } else if(kind==='slow'){ objects.forEach(o=> o.vy *= 0.5); setTimeout(()=> objects.forEach(o=> o.vy *= 2),6000); showPopup('Slow','Enemies slowed'); } else if(kind==='magnet'){ objects.forEach(o=> { if(o.type==='letter') o.good = true; }); showPopup('Magnet','Letters attracted'); } else if(kind==='burst'){ objects.forEach(o=> { if(o.type==='letter' && !o.good){ o.el && o.el.remove(); o._k=true; score += 2; } }); showPopup('Burst','Enemies cleared'); } else if(kind==='hint'){ showPopup('Hint','Next letter is ' + currentWord[collected.length]); speak('Next letter is ' + currentWord[collected.length]); } updateHud(); playDing(); saveProgress(); }
+
+/* ---- popup ---- */
+let popupTimer=null;
+function showPopup(t,s){ popupTitle.textContent = t; popupSub.textContent = s; centerPopup.style.display='block'; clearTimeout(popupTimer); popupTimer = setTimeout(()=> centerPopup.style.display='none',900); }
+
+/* ---- update and loop ---- */
+function update(dt){ if(!running) return; spawnTimer -= dt; if(spawnTimer <= 0){ spawn(); spawnTimer = SPAWN_INTERVAL - (level-1)*120 - Math.random()*200; } updatePhysics(dt); bullets.forEach(b=> { if(b.el) b.el.style.top = b.y + 'px'; }); const left = Math.max(0, Math.min(1, rocketX)); rocket.style.left = (left*(sky.clientWidth-rocket.clientWidth)) + 'px'; }
+function loop(now){ if(!running) return; if(!lastTime) lastTime = now; const dt = now - lastTime; lastTime = now; update(dt); requestAnimationFrame(loop); }
+
+/* ---- controls ---- */
+function startGame(){ loadProgress(); running=true; startBtn.style.display='none'; setNewWord(); lastTime = 0; spawnTimer = 0; startMusic(); requestAnimationFrame(loop); }
+function pauseGame(){ running = !running; pauseBtn.textContent = running? 'Pause':'Resume'; if(running){ lastTime = performance.now(); requestAnimationFrame(loop); } else stopMusic(); }
+function resetGame(){ stopMusic(); running=false; startBtn.style.display='inline-block'; score=0; lives=MAX_LIVES; level=1; wordsFound=0; collected=''; objects.forEach(o=> o.el && o.el.remove()); objects=[]; bullets.forEach(b=> b.el && b.el.remove()); bullets=[]; saveProgress(); updateHud(); showPopup('Reset','Progress cleared'); }
+
+startBtn.addEventListener('click', ()=> startGame());
+pauseBtn.addEventListener('click', ()=> pauseGame());
+resetBtn.addEventListener('click', ()=> { if(confirm('Reset progress?')) resetGame(); });
+
+leftBtn.addEventListener('pointerdown', ()=> rocketX = Math.max(0, rocketX - 0.06));
+rightBtn.addEventListener('pointerdown', ()=> rocketX = Math.min(1, rocketX + 0.06));
+fireBtn.addEventListener('click', ()=> fire());
+shieldBtn.addEventListener('click', ()=> { shieldActive=true; shieldBtn.classList.add('active'); showPopup('Shield ready','It will save one mistake'); });
+
+document.addEventListener('keydown', (e)=>{ if(e.key==='ArrowLeft') rocketX = Math.max(0, rocketX - 0.06); if(e.key==='ArrowRight') rocketX = Math.min(1, rocketX + 0.06); if(e.key===' ') { e.preventDefault(); fire(); } });
+
+function fire(){ /* rapid fire implemented */ for(let i=0;i<3;i++){ setTimeout(()=> fireBullet(), i*80); } }
+function fireBullet(){ ensureAudio(); playBeep(1600,0.04); const rect = rocket.getBoundingClientRect(); const skyRect = sky.getBoundingClientRect(); const bx = rect.left - skyRect.left + rect.width/2 - 4; const by = rect.top - skyRect.top; const el = document.createElement('div'); el.style.position='absolute'; el.style.width='8px'; el.style.height='18px'; el.style.left=bx+'px'; el.style.top=by+'px'; el.style.background='#fff'; el.style.borderRadius='4px'; el.style.zIndex=45; sky.appendChild(el); bullets.push({x:bx,y:by,vy:-720,el}); }
+
+function speak(text){ try{ if(window.speechSynthesis){ const u=new SpeechSynthesisUtterance(text); u.rate=0.95; window.speechSynthesis.cancel(); window.speechSynthesis.speak(u); } }catch(e){} }
+
+/* ---- starfield ---- */
+function initStarfield(){ const c = document.getElementById('star'); c.width = game.clientWidth; c.height = game.clientHeight; const ctx = c.getContext('2d'); function draw(){ ctx.clearRect(0,0,c.width,c.height); for(let i=0;i<200;i++){ ctx.fillStyle = 'rgba(255,255,255,' + (Math.random()*0.6+0.05) + ')'; const x = Math.random()*c.width; const y = Math.random()*c.height; const r = Math.random()*1.8; ctx.fillRect(x,y,r,r); } } draw(); setInterval(draw, 1400); }
+initStarfield();
+
+/* init */
+loadProgress(); updateHud(); showPopup('Welcome Austin!','Ready to blast words?'); setTimeout(()=> centerPopup.style.display='none',1500); document.body.addEventListener('touchmove', e=> { if(running) e.preventDefault(); }, {passive:false});
+
+// resize sky to game size
+function resizeSky(){ const rect = game.getBoundingClientRect(); sky.style.width = rect.width + 'px'; sky.style.height = rect.height + 'px'; }
+window.addEventListener('resize', resizeSky); resizeSky();
+
+function startMusic(){ /* simple ambient tone */ try{ ensureAudio(); const o=audioCtx.createOscillator(); const g=audioCtx.createGain(); o.type='sine'; o.frequency.value=110; o.connect(g); g.connect(audioCtx.destination); g.gain.value=0.02; o.start(); musicNode = o; }catch(e){} }
+function stopMusic(){ try{ if(musicNode){ musicNode.stop(); musicNode=null; } }catch(e){} }
+
+</script>
+</body>
+</html>
